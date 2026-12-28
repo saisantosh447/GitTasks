@@ -1,5 +1,5 @@
 ---
-- name: Detect existing Volume Group on {{ lvm_pv_device }}
+- name: "Detect existing Volume Group on {{ lvm_pv_device }}"
   ansible.builtin.command:
     cmd: "pvs --noheadings -o vg_name {{ lvm_pv_device }}"
   register: lvm_existing_vg_cmd
@@ -13,7 +13,7 @@
 - name: Tear down existing Logical Volumes, mounts, and Volume Group
   when: lvm_detected_vg | length > 0
   block:
-    - name: List all Logical Volumes in {{ lvm_detected_vg }}
+    - name: "List all Logical Volumes in {{ lvm_detected_vg }}"
       ansible.builtin.command:
         cmd: "lvs --noheadings -o lv_name {{ lvm_detected_vg }}"
       register: lvm_existing_lvs_cmd
@@ -36,13 +36,13 @@
         label: "{{ item.stdout | trim }}"
       when: item.stdout | trim | length > 0
 
-    - name: Remove any remaining /etc/fstab entries referencing {{ lvm_detected_vg }}
+    - name: "Remove any remaining /etc/fstab entries referencing {{ lvm_detected_vg }}"
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: "^(/dev/{{ lvm_detected_vg }}/|/dev/mapper/{{ lvm_detected_vg | replace('-', '--') }}-)"
         state: absent
 
-    - name: Remove existing Logical Volumes in {{ lvm_detected_vg }}
+    - name: "Remove existing Logical Volumes in {{ lvm_detected_vg }}"
       community.general.lvol:
         vg: "{{ lvm_detected_vg }}"
         lv: "{{ item | trim }}"
@@ -53,13 +53,13 @@
         label: "{{ item | trim }}"
       when: item | trim | length > 0
 
-    - name: Remove existing Volume Group {{ lvm_detected_vg }}
+    - name: "Remove existing Volume Group {{ lvm_detected_vg }}"
       community.general.lvg:
         vg: "{{ lvm_detected_vg }}"
         state: absent
         force: true
 
-- name: Wipe Physical Volume metadata and disk signatures on {{ lvm_pv_device }}
+- name: "Wipe Physical Volume metadata and disk signatures on {{ lvm_pv_device }}"
   ansible.builtin.command:
     cmd: "{{ item }}"
   loop:

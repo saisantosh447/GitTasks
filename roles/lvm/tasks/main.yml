@@ -3,14 +3,14 @@
   ansible.builtin.include_tasks: cleanup.yml
   when: lvm_recreate | default(false) | bool
 
-- name: Create new Volume Group and Physical Volume on {{ lvm_pv_device }}
+- name: "Create new Volume Group and Physical Volume on {{ lvm_pv_device }}"
   community.general.lvg:
     vg: "{{ lvm_vg_name }}"
     pvs: "{{ lvm_pv_device }}"
     force: true
     state: present
 
-- name: Create new Logical Volume {{ lvm_lv_name }}
+- name: "Create new Logical Volume {{ lvm_lv_name }}"
   community.general.lvol:
     vg: "{{ lvm_vg_name }}"
     lv: "{{ lvm_lv_name }}"
@@ -18,7 +18,7 @@
     force: true
     state: present
 
-- name: Format Logical Volume with {{ lvm_fstype }} filesystem
+- name: "Format Logical Volume with {{ lvm_fstype }} filesystem"
   community.general.filesystem:
     fstype: "{{ lvm_fstype }}"
     dev: "/dev/{{ lvm_vg_name }}/{{ lvm_lv_name }}"
