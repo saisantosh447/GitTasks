@@ -1,0 +1,8 @@
+---
+collections:
+  - name: https://github.com
+    type: git
+    version: 9.5.0
+  - name: https://github.com
+    type: git
+    version: 1.5.4
