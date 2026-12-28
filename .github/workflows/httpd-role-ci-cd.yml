@@ -1,0 +1,119 @@
+---
+name: HTTPD Role CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'roles/**'
+      - 'playbooks/site.yml'
+      - 'playbooks/platform_stack.yml'
+      - 'vars/httpd_external.yml'
+      - 'ansible.cfg'
+      - '.yamllint'
+      - '.ansible-lint'
+      - '.github/workflows/httpd-role-ci-cd.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'roles/**'
+      - 'playbooks/site.yml'
+      - 'playbooks/platform_stack.yml'
+      - 'vars/httpd_external.yml'
+      - 'ansible.cfg'
+      - '.yamllint'
+      - '.ansible-lint'
+      - '.github/workflows/httpd-role-ci-cd.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Ansible Roles and Playbooks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Ansible and Linting Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ansible-core ansible-lint yamllint
+
+      - name: Run YAML Lint
+        run: yamllint .
+
+      - name: Run Ansible Syntax Check (site.yml)
+        run: ansible-playbook --syntax-check playbooks/site.yml
+
+      - name: Run Ansible Syntax Check (platform_stack.yml)
+        run: ansible-playbook --syntax-check playbooks/platform_stack.yml
+
+      - name: Run Ansible Lint on Roles and Playbooks
+        run: |
+          ansible-lint playbooks/site.yml
+          ansible-lint playbooks/platform_stack.yml
+
+  deploy:
+    name: Trigger AWX HTTPD Role Job Template
+    runs-on: ubuntu-latest
+    needs: validate
+
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Trigger AWX Job Template
+        env:
+          AWX_URL: ${{ secrets.AWX_URL }}
+          AWX_TOKEN: ${{ secrets.AWX_TOKEN }}
+          AWX_HTTPD_ROLE_JOB_TEMPLATE_ID: ${{ secrets.AWX_HTTPD_ROLE_JOB_TEMPLATE_ID }}
+          AWX_CA_CERT: ${{ secrets.AWX_CA_CERT }}
+        run: |
+          set -euo pipefail
+
+          for var in AWX_URL AWX_TOKEN AWX_HTTPD_ROLE_JOB_TEMPLATE_ID AWX_CA_CERT; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Required GitHub Secret '${var}' is not set."
+              exit 1
+            fi
+          done
+
+          CA_FILE="$(mktemp)"
+          RESP_FILE="$(mktemp)"
+          trap 'rm -f "$CA_FILE" "$RESP_FILE"' EXIT
+
+          printf '%s\n' "$AWX_CA_CERT" > "$CA_FILE"
+
+          LAUNCH_URL="${AWX_URL%/}/api/v2/job_templates/${AWX_HTTPD_ROLE_JOB_TEMPLATE_ID}/launch/"
+
+          HTTP_CODE=$(curl --silent --show-error \
+            --cacert "$CA_FILE" \
+            --output "$RESP_FILE" \
+            --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer ${AWX_TOKEN}" \
+            --header "Content-Type: application/json" \
+            "$LAUNCH_URL")
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::AWX launch failed with HTTP ${HTTP_CODE}"
+            cat "$RESP_FILE"
+            exit 1
+          fi
+
+          JOB_ID=$(jq -r '.job // .id // "unknown"' "$RESP_FILE")
+          JOB_STATUS=$(jq -r '.status // "pending"' "$RESP_FILE")
+          echo "AWX HTTPD Role Job Template ${AWX_HTTPD_ROLE_JOB_TEMPLATE_ID} launched (HTTP ${HTTP_CODE})."
+          echo "AWX Job ID: ${JOB_ID} | Status: ${JOB_STATUS}"
