@@ -1,44 +1,25 @@
 ---
-name: LVM Storage CI/CD
+name: Ansible CI/CD - LVM Storage
 
 on:
   push:
     branches:
       - main
-    paths:
-      - 'roles/lvm/**'
-      - 'playbooks/lvm.yml'
-      - 'vars/lvm.yml'
-      - 'ansible.cfg'
-      - '.yamllint'
-      - '.ansible-lint'
-      - '.github/workflows/lvm-ci-cd.yml'
   pull_request:
     branches:
       - main
-    paths:
-      - 'roles/lvm/**'
-      - 'playbooks/lvm.yml'
-      - 'vars/lvm.yml'
-      - 'ansible.cfg'
-      - '.yamllint'
-      - '.ansible-lint'
-      - '.github/workflows/lvm-ci-cd.yml'
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   validate:
-    name: Validate LVM Role and Playbook
+    name: Validate Ansible Playbook
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -89,7 +70,8 @@ jobs:
 
           printf '%s\n' "$AWX_CA_CERT" > "$CA_FILE"
 
-          LAUNCH_URL="${AWX_URL%/}/api/v2/job_templates/${AWX_LVM_JOB_TEMPLATE_ID}/launch/"
+          AWX_URL_CLEAN="${AWX_URL%/}"
+          LAUNCH_URL="${AWX_URL_CLEAN}/api/v2/job_templates/${AWX_JOB_TEMPLATE_ID}/launch/"
 
           HTTP_CODE=$(curl --silent --show-error \
             --cacert "$CA_FILE" \
@@ -108,5 +90,5 @@ jobs:
 
           JOB_ID=$(jq -r '.job // .id // "unknown"' "$RESP_FILE")
           JOB_STATUS=$(jq -r '.status // "pending"' "$RESP_FILE")
-          echo "AWX LVM Job Template ${AWX_LVM_JOB_TEMPLATE_ID} launched successfully (HTTP ${HTTP_CODE})."
+          echo "AWX LVM Job Template ${AWX_JOB_TEMPLATE_ID} launched successfully (HTTP ${HTTP_CODE})."
           echo "AWX Job ID: ${JOB_ID} | Status: ${JOB_STATUS}"
