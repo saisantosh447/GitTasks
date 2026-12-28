@@ -5,7 +5,9 @@
   gather_facts: true
 
   vars_files:
-    - ../vars/users.yml
+    - ../vars/lvm.yml
 
   roles:
-    - linux_users
+    - role: lvm
+      tags:
+        - lvm

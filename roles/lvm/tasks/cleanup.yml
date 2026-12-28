@@ -1,0 +1,70 @@
+---
+- name: Detect existing Volume Group on {{ lvm_pv_device }}
+  ansible.builtin.command:
+    cmd: "pvs --noheadings -o vg_name {{ lvm_pv_device }}"
+  register: lvm_existing_vg_cmd
+  changed_when: false
+  failed_when: false
+
+- name: Set detected Volume Group fact
+  ansible.builtin.set_fact:
+    lvm_detected_vg: "{{ lvm_existing_vg_cmd.stdout | trim }}"
+
+- name: Tear down existing Logical Volumes, mounts, and Volume Group
+  when: lvm_detected_vg | length > 0
+  block:
+    - name: List all Logical Volumes in {{ lvm_detected_vg }}
+      ansible.builtin.command:
+        cmd: "lvs --noheadings -o lv_name {{ lvm_detected_vg }}"
+      register: lvm_existing_lvs_cmd
+      changed_when: false
+
+    - name: Find active mount points for detected Logical Volumes
+      ansible.builtin.command:
+        cmd: "findmnt -rn -o TARGET /dev/{{ lvm_detected_vg }}/{{ item | trim }}"
+      loop: "{{ lvm_existing_lvs_cmd.stdout_lines }}"
+      register: lvm_detected_mounts
+      changed_when: false
+      failed_when: false
+
+    - name: Unmount active filesystems and remove /etc/fstab entries
+      ansible.posix.mount:
+        path: "{{ item.stdout | trim }}"
+        state: absent
+      loop: "{{ lvm_detected_mounts.results }}"
+      loop_control:
+        label: "{{ item.stdout | trim }}"
+      when: item.stdout | trim | length > 0
+
+    - name: Remove any remaining /etc/fstab entries referencing {{ lvm_detected_vg }}
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: "^(/dev/{{ lvm_detected_vg }}/|/dev/mapper/{{ lvm_detected_vg | replace('-', '--') }}-)"
+        state: absent
+
+    - name: Remove existing Logical Volumes in {{ lvm_detected_vg }}
+      community.general.lvol:
+        vg: "{{ lvm_detected_vg }}"
+        lv: "{{ item | trim }}"
+        state: absent
+        force: true
+      loop: "{{ lvm_existing_lvs_cmd.stdout_lines }}"
+      loop_control:
+        label: "{{ item | trim }}"
+      when: item | trim | length > 0
+
+    - name: Remove existing Volume Group {{ lvm_detected_vg }}
+      community.general.lvg:
+        vg: "{{ lvm_detected_vg }}"
+        state: absent
+        force: true
+
+- name: Wipe Physical Volume metadata and disk signatures on {{ lvm_pv_device }}
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+  loop:
+    - "pvremove -ff -y {{ lvm_pv_device }}"
+    - "wipefs -a {{ lvm_pv_device }}"
+  register: lvm_wipe_cmd
+  changed_when: lvm_wipe_cmd.rc == 0
+  failed_when: false

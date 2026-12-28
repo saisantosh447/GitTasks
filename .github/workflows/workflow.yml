@@ -1,5 +1,5 @@
 ---
-name: Linux User Management CI/CD
+name: Ansible Site  CI/CD
 
 on:
   push:
@@ -7,8 +7,8 @@ on:
       - main
     paths:
       - 'playbooks/site.yml'
-      - 'roles/linux_users/**'
-      - 'vars/users.yml'
+      - 'roles/**'
+      - 'vars/**'
       - 'inventory/hosts'
       - 'ansible.cfg'
       - '.yamllint'
@@ -19,8 +19,8 @@ on:
       - main
     paths:
       - 'playbooks/site.yml'
-      - 'roles/linux_users/**'
-      - 'vars/users.yml'
+      - 'roles/**'
+      - 'vars/**'
       - 'inventory/hosts'
       - 'ansible.cfg'
       - '.yamllint'
