@@ -1,5 +1,5 @@
 ---
-- name:  LVM storage on RHEL target host
+- name: LVM storage on RHEL target host
   hosts: keerthi
   become: true
   gather_facts: true
@@ -9,3 +9,4 @@
 
   roles:
     - lvm
+
