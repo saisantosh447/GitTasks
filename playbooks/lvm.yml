@@ -1,6 +1,6 @@
 ---
 - name: Provision LVM storage stack on RHEL target host
-  hosts: sindhu
+  hosts: keerthi
   become: true
   gather_facts: true
 
