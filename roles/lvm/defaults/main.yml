@@ -11,7 +11,7 @@ lvm_pv_device: /dev/sdb
 lvm_vg_name: vg_data
 lvm_lv_name: lv_data
 # Supports fixed sizes (e.g. 5G, 500M) or extents (e.g. 100%FREE)
-lvm_lv_size: 5G
+lvm_lv_size: 256M
 
 # Filesystem & mount configuration
 lvm_fstype: xfs
