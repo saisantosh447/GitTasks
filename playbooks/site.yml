@@ -1,11 +1,11 @@
 ---
-- name: Deploy Apache HTTPD using reusable Ansible role
-  hosts: webservers
+- name: Creating users using reusable Ansible role
+  hosts: keerthi
   become: true
   gather_facts: true
 
   vars_files:
-    - ../vars/httpd_external.yml
+    - ../vars/users.yml
 
   roles:
-    - httpd
+    - linux_users

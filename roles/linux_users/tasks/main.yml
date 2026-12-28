@@ -65,3 +65,19 @@
     label: "{{ item.name }}"
   tags:
     - users
+
+- name: Configure SSH authorized keys for users when supplied
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ lookup('file', role_path + '/files/' + item.ssh_key_file) }}"
+    state: present
+  loop: "{{ linux_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - (item.state | default('present')) == 'present'
+    - item.ssh_key_file is defined
+    - item.ssh_key_file | trim | length > 0
+  tags:
+    - users
+    - ssh

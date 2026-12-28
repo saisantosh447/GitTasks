@@ -1,21 +1,28 @@
 ---
 # Linux group and user configuration for automated provisioning
-dev_group: developers
-dev_default_shell: /bin/bash
-dev_home_dir_base: /home
-dev_home_dir_mode: '0750'
+linux_users_groups: 
+  - saptesting
+linux_users_default_shell: /bin/bash
+linux_users_home_base: /home
+linux_users_home_mode: '0750'
 # SHA-512 crypt hash (generate with: openssl passwd -6 '<password>')
 # Pre-hashed to avoid plaintext passwords in Git and ensure Ansible idempotency.
-dev_default_password_hash: '$6$1IQj8fJuA/2/9kIz$mwD5XsVb8O8bnjuc8REj/IDvAcliG.xwUmO8fAmVVqjshB1Z.Qd.TNQQMTX9D4A4vPey44Hg6gDY8Rofm9/rS0'
+linux_users_password_hash: '$6$1IQj8fJuA/2/9kIz$mwD5XsVb8O8bnjuc8REj/IDvAcliG.xwUmO8fAmVVqjshB1Z.Qd.TNQQMTX9D4A4vPey44Hg6gDY8Rofm9/rS0'
 
-dev_users:
+linux_users_accounts:
   - name: devuser01
     comment: Developer User 01
+    group: saptesting
+    ssh_key_file: devuser01.pub
   - name: devuser02
     comment: Developer User 02
+    group: saptesting
   - name: devuser03
     comment: Developer User 03
+    group: saptesting
   - name: devuser04
     comment: Developer User 04
+    group: saptesting
   - name: devuser05
     comment: Developer User 05
+    group: saptesting
