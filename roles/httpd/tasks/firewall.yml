@@ -1,0 +1,54 @@
+---
+# Note: In Ansible Core 2.10+, `firewalld` moved from `ansible.builtin` to `ansible.posix.firewalld`.
+# To avoid requiring external collections on bare ansible-core 2.21.7, this task checks service
+# state first and uses idempotent `firewall-cmd` commands only when firewalld is active.
+
+- name: Gather service facts to inspect firewalld availability
+  ansible.builtin.service_facts:
+  tags:
+    - httpd
+    - firewall
+
+- name: Check whether firewalld is installed and running
+  ansible.builtin.set_fact:
+    httpd_firewalld_running: >-
+      {{
+        'firewalld.service' in ansible_facts.services and
+        ansible_facts.services['firewalld.service'].state == 'running'
+      }}
+  tags:
+    - httpd
+    - firewall
+
+- name: Report when firewalld is absent or stopped
+  ansible.builtin.debug:
+    msg: "firewalld is not active on {{ inventory_hostname }}; skipping HTTP firewall rule."
+  when: not (httpd_firewalld_running | bool)
+  tags:
+    - httpd
+    - firewall
+
+- name: Query existing HTTP service rule in firewalld
+  ansible.builtin.command:
+    cmd: "firewall-cmd --zone={{ httpd_firewall_zone }} --query-service={{ httpd_firewall_service }}"
+  register: httpd_fw_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: httpd_firewalld_running | bool
+  tags:
+    - httpd
+    - firewall
+
+- name: Allow HTTP traffic permanently in firewalld
+  ansible.builtin.command:
+    cmd: "firewall-cmd --permanent --zone={{ httpd_firewall_zone }} --add-service={{ httpd_firewall_service }}"
+  register: httpd_fw_add
+  changed_when: "'success' in httpd_fw_add.stdout"
+  when:
+    - httpd_firewalld_running | bool
+    - httpd_fw_query.rc != 0
+  notify: Reload firewalld
+  tags:
+    - httpd
+    - firewall

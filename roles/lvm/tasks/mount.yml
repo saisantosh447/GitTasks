@@ -1,0 +1,107 @@
+---
+- name: Check existing filesystem type on logical volume
+  ansible.builtin.command:
+    cmd: "blkid -o value -s TYPE {{ lvm_lv_device_path }}"
+  register: lvm_fs_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - filesystem
+
+- name: Refuse to reformat logical volume with a different filesystem
+  ansible.builtin.assert:
+    that:
+      - lvm_fs_query.stdout | default('') | trim in ['', lvm_fstype]
+    fail_msg: >-
+      Logical volume {{ lvm_lv_device_path }} is already formatted as
+      '{{ lvm_fs_query.stdout | default('') | trim }}', expected '{{ lvm_fstype }}'.
+      Aborting to prevent data loss.
+  when:
+    - lvm_fs_query.rc == 0
+    - lvm_fs_query.stdout | default('') | trim | length > 0
+  tags:
+    - lvm
+    - filesystem
+
+- name: Format logical volume with requested filesystem
+  ansible.builtin.command:
+    cmd: "mkfs.{{ lvm_fstype }} {{ lvm_lv_device_path }}"
+  when:
+    - lvm_fs_query.stdout | default('') | trim | length == 0
+    - not ansible_check_mode
+  changed_when: true
+  tags:
+    - lvm
+    - filesystem
+
+- name: Ensure mount point directory exists
+  ansible.builtin.file:
+    path: "{{ lvm_mount_point }}"
+    state: directory
+    owner: "{{ lvm_mount_owner }}"
+    group: "{{ lvm_mount_group }}"
+    mode: "{{ lvm_mount_mode }}"
+  tags:
+    - lvm
+    - mount
+
+- name: Retrieve UUID of the logical volume filesystem
+  ansible.builtin.command:
+    cmd: "blkid -s UUID -o value {{ lvm_lv_device_path }}"
+  register: lvm_lv_uuid
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+  tags:
+    - lvm
+    - mount
+
+- name: Persist UUID-based mount entry in /etc/fstab
+  ansible.builtin.lineinfile:
+    path: "{{ lvm_fstab_path }}"
+    regexp: '^\S+\s+{{ lvm_mount_point | regex_escape }}\s+'
+    line: >-
+      UUID={{ lvm_lv_uuid.stdout | trim }} {{ lvm_mount_point }}
+      {{ lvm_fstype }} {{ lvm_mount_options }} 0 0
+    state: present
+    backup: true
+  notify: Reload systemd
+  when:
+    - not ansible_check_mode
+    - lvm_lv_uuid.stdout | default('') | trim | length > 0
+  tags:
+    - lvm
+    - mount
+
+- name: Flush handlers so systemd refreshes /etc/fstab units
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - lvm
+    - mount
+
+- name: Check whether mount point is currently mounted
+  ansible.builtin.command:
+    cmd: "findmnt --mountpoint {{ lvm_mount_point }}"
+  register: lvm_findmnt
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - mount
+
+# ansible.posix.mount is intentionally avoided to keep zero external collection dependencies.
+- name: Mount the logical volume using /etc/fstab entry  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: "mount {{ lvm_mount_point }}"
+  when:
+    - lvm_findmnt.rc != 0
+    - not ansible_check_mode
+    - lvm_lv_uuid.stdout | default('') | trim | length > 0
+  changed_when: true
+  tags:
+    - lvm
+    - mount

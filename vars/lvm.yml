@@ -1,0 +1,18 @@
+---
+# LVM storage configuration for target host sindhu (192.168.1.42)
+# Confirm the raw disk name with `lsblk` on sindhu before running live!
+
+lvm_pv_device: /dev/sdb
+lvm_vg_name: vg_data
+lvm_lv_name: lv_data
+lvm_lv_size: 5G
+
+lvm_fstype: xfs
+lvm_mount_point: /mnt/data
+lvm_mount_options: defaults
+lvm_mount_owner: root
+lvm_mount_group: root
+lvm_mount_mode: '0755'
+
+# Keep false in production so disks with existing signatures are never wiped accidentally.
+lvm_allow_wipe_signature: false

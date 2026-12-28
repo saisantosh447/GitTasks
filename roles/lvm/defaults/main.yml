@@ -1,0 +1,25 @@
+---
+# Low-precedence defaults for the lvm role.
+# Override in vars/lvm.yml, host_vars, group_vars, or via -e.
+
+lvm_packages:
+  - lvm2
+  - xfsprogs
+
+# Block device, Volume Group, and Logical Volume configuration
+lvm_pv_device: /dev/sdb
+lvm_vg_name: vg_data
+lvm_lv_name: lv_data
+# Supports fixed sizes (e.g. 5G, 500M) or extents (e.g. 100%FREE)
+lvm_lv_size: 5G
+
+# Filesystem & mount configuration
+lvm_fstype: xfs
+lvm_mount_point: /mnt/data
+lvm_mount_options: defaults
+lvm_mount_owner: root
+lvm_mount_group: root
+lvm_mount_mode: '0755'
+
+# Safety guard: refuse to pvcreate a disk that already has an existing non-LVM signature
+lvm_allow_wipe_signature: false

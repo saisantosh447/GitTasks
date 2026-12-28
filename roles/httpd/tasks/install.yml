@@ -1,0 +1,8 @@
+---
+- name: Install Apache HTTPD packages
+  ansible.builtin.dnf:
+    name: "{{ httpd_packages }}"
+    state: present
+  tags:
+    - httpd
+    - install

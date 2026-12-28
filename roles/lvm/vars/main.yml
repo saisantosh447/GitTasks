@@ -1,0 +1,11 @@
+---
+# Higher-precedence internal constants for the lvm role.
+lvm_supported_os_families:
+  - RedHat
+
+lvm_supported_fstypes:
+  - xfs
+  - ext4
+
+lvm_lv_device_path: "/dev/{{ lvm_vg_name }}/{{ lvm_lv_name }}"
+lvm_fstab_path: /etc/fstab

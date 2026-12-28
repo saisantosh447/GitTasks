@@ -1,0 +1,23 @@
+---
+# Toggle to skip common baseline tasks when needed
+common_enabled: true
+
+# Default timezone (matches IST / India environment; override per host/group)
+common_timezone: Asia/Kolkata
+
+# Baseline administrative packages installed on RHEL hosts
+common_packages:
+  - curl
+  - git
+  - tar
+  - gzip
+  - vim-enhanced
+  - ca-certificates
+
+# Kernel sysctl parameters applied via /etc/sysctl.d/99-common.conf
+common_sysctl_settings:
+  net.ipv4.ip_forward: 0
+  vm.swappiness: 10
+  net.core.somaxconn: 1024
+
+common_sysctl_conf_path: /etc/sysctl.d/99-common.conf

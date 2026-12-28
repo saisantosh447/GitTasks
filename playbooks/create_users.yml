@@ -1,0 +1,55 @@
+---
+- name: Provision Linux developer group and user accounts
+  hosts: sindhu
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - ../vars/users.yml
+
+  tasks:
+    - name: Verify target OS belongs to the RedHat family
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'RedHat'
+        fail_msg: "This playbook supports RedHat-family Linux distributions only."
+        success_msg: "Target host {{ inventory_hostname }} is running a RedHat-family distribution."
+
+    - name: Validate exactly 5 users are defined in variables
+      ansible.builtin.assert:
+        that:
+          - dev_users | length == 5
+        fail_msg: "Expected exactly 5 users in dev_users, found {{ dev_users | length }}."
+
+    - name: Ensure the developers primary group exists
+      ansible.builtin.group:
+        name: "{{ dev_group }}"
+        state: present
+
+    - name: Create developer user accounts with initial password
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        comment: "{{ item.comment | default(item.name) }}"
+        group: "{{ dev_group }}"
+        shell: "{{ dev_default_shell }}"
+        home: "{{ dev_home_dir_base }}/{{ item.name }}"
+        create_home: true
+        password: "{{ dev_default_password_hash }}"
+        password_lock: false
+        update_password: always
+        state: present
+      no_log: true
+      loop: "{{ dev_users }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Enforce permissions and ownership on user home directories
+      ansible.builtin.file:
+        path: "{{ dev_home_dir_base }}/{{ item.name }}"
+        state: directory
+        owner: "{{ item.name }}"
+        group: "{{ dev_group }}"
+        mode: "{{ dev_home_dir_mode }}"
+      loop: "{{ dev_users }}"
+      loop_control:
+        label: "{{ item.name }}"

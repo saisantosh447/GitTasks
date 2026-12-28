@@ -1,0 +1,6 @@
+---
+- name: Reload systemd daemon after fstab change
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not ansible_check_mode
+  listen: "Reload systemd"

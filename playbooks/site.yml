@@ -1,0 +1,11 @@
+---
+- name: Deploy Apache HTTPD using reusable Ansible role
+  hosts: webservers
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - ../vars/httpd_external.yml
+
+  roles:
+    - httpd

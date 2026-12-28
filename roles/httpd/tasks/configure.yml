@@ -1,0 +1,48 @@
+---
+- name: Ensure HTTPD document root directory exists
+  ansible.builtin.file:
+    path: "{{ httpd_document_root }}"
+    state: directory
+    owner: "{{ httpd_webroot_owner }}"
+    group: "{{ httpd_webroot_group }}"
+    mode: "{{ httpd_webroot_dir_mode }}"
+  tags:
+    - httpd
+    - configure
+
+- name: Deploy Apache VirtualHost configuration from template
+  ansible.builtin.template:
+    src: httpd-vhost.conf.j2
+    dest: "{{ httpd_vhost_conf_path }}"
+    owner: "{{ httpd_config_owner }}"
+    group: "{{ httpd_config_group }}"
+    mode: "{{ httpd_config_mode }}"
+  notify:
+    - Validate httpd config
+    - Restart httpd
+  tags:
+    - httpd
+    - configure
+
+- name: Deploy custom HTML landing page from Jinja2 template
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ httpd_index_file }}"
+    owner: "{{ httpd_webroot_owner }}"
+    group: "{{ httpd_webroot_group }}"
+    mode: "{{ httpd_webroot_file_mode }}"
+  tags:
+    - httpd
+    - configure
+
+- name: Deploy static robots.txt file
+  ansible.builtin.copy:
+    src: robots.txt
+    dest: "{{ httpd_robots_file }}"
+    owner: "{{ httpd_webroot_owner }}"
+    group: "{{ httpd_webroot_group }}"
+    mode: "{{ httpd_webroot_file_mode }}"
+  when: httpd_deploy_robots_txt | bool
+  tags:
+    - httpd
+    - configure

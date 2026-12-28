@@ -1,0 +1,33 @@
+---
+- name: Remove Linux developer user accounts and home directories
+  hosts: sindhu
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - ../vars/users.yml
+
+  tasks:
+    - name: Verify target OS belongs to the RedHat family
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'RedHat'
+        fail_msg: "This playbook supports RedHat-family Linux distributions only."
+        success_msg: "Target host {{ inventory_hostname }} is running a RedHat-family distribution."
+
+    - name: Remove developer user accounts and their home directories
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        state: absent
+        remove: true
+      loop: "{{ dev_users }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Ensure developer home directories are completely removed
+      ansible.builtin.file:
+        path: "{{ dev_home_dir_base }}/{{ item.name }}"
+        state: absent
+      loop: "{{ dev_users }}"
+      loop_control:
+        label: "{{ item.name }}"

@@ -1,0 +1,109 @@
+---
+- name: Check whether target device is already an LVM physical volume
+  ansible.builtin.command:
+    cmd: "pvs --noheadings --separator=, -o pv_name,vg_name {{ lvm_pv_device }}"
+  register: lvm_pv_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - pv
+    - vg
+
+- name: Refuse to touch PV already belonging to a different volume group
+  ansible.builtin.assert:
+    that:
+      - lvm_pv_query.stdout.split(',')[1] | default('') | trim in ['', lvm_vg_name]
+    fail_msg: >-
+      Device {{ lvm_pv_device }} already belongs to volume group
+      '{{ lvm_pv_query.stdout.split(',')[1] | default('') | trim }}',
+      not '{{ lvm_vg_name }}'. Aborting to prevent data loss.
+  when:
+    - lvm_pv_query.rc == 0
+    - lvm_pv_query.stdout | trim | length > 0
+  tags:
+    - lvm
+    - pv
+    - vg
+
+- name: Check existing disk signatures when device is not yet a PV
+  ansible.builtin.command:
+    cmd: "blkid {{ lvm_pv_device }}"
+  register: lvm_device_blkid
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lvm_pv_query.rc != 0
+  tags:
+    - lvm
+    - pv
+
+- name: Refuse to overwrite an existing non-LVM filesystem or signature
+  ansible.builtin.assert:
+    that:
+      - lvm_device_blkid.rc != 0 or (lvm_allow_wipe_signature | bool)
+    fail_msg: >-
+      Device {{ lvm_pv_device }} already has an existing signature ({{ lvm_device_blkid.stdout | default('') }}).
+      Aborting safely. Set lvm_allow_wipe_signature: true only if you intend to initialize it.
+  when: lvm_pv_query.rc != 0
+  tags:
+    - lvm
+    - pv
+
+- name: Check if target device or child partitions are currently mounted
+  ansible.builtin.command:
+    cmd: "lsblk -no MOUNTPOINT {{ lvm_pv_device }}"
+  register: lvm_device_mounts
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lvm_pv_query.rc != 0
+  tags:
+    - lvm
+    - pv
+
+- name: Refuse to initialize a device that has active mount points
+  ansible.builtin.assert:
+    that:
+      - lvm_device_mounts.stdout | default('') | trim | length == 0
+    fail_msg: >-
+      Device {{ lvm_pv_device }} has active mount point(s): {{ lvm_device_mounts.stdout | default('') }}.
+      Aborting to prevent data loss.
+  when: lvm_pv_query.rc != 0
+  tags:
+    - lvm
+    - pv
+
+- name: Create LVM physical volume on target device
+  ansible.builtin.command:
+    cmd: "pvcreate {{ lvm_pv_device }}"
+  when:
+    - lvm_pv_query.rc != 0
+    - not ansible_check_mode
+  changed_when: true
+  tags:
+    - lvm
+    - pv
+
+- name: Check whether volume group already exists
+  ansible.builtin.command:
+    cmd: "vgs --noheadings -o vg_name {{ lvm_vg_name }}"
+  register: lvm_vg_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - vg
+
+- name: Create LVM volume group
+  ansible.builtin.command:
+    cmd: "vgcreate {{ lvm_vg_name }} {{ lvm_pv_device }}"
+  when:
+    - lvm_vg_query.rc != 0
+    - not ansible_check_mode
+  changed_when: true
+  tags:
+    - lvm
+    - vg

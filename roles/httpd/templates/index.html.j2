@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ httpd_site_title }}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; color: #1f2937; background: #f8fafc; }
+    .card { max-width: 680px; margin: 0 auto; padding: 1.5rem 2rem; background: #ffffff; border-radius: 10px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08); }
+    h1 { color: #0f4c81; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    td { padding: 0.45rem 0.5rem; border-bottom: 1px solid #e5e7eb; }
+    td.label { font-weight: 600; width: 40%; color: #374151; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>{{ httpd_site_heading }}</h1>
+    <p>{{ httpd_site_message }}</p>
+    <table>
+      <tr><td class="label">Hostname</td><td>{{ inventory_hostname }} ({{ ansible_facts['fqdn'] | default('N/A') }})</td></tr>
+      <tr><td class="label">IP Address</td><td>{{ ansible_facts['default_ipv4']['address'] | default(ansible_host | default('N/A')) }}</td></tr>
+      <tr><td class="label">Operating System</td><td>{{ ansible_facts['distribution'] | default('Linux') }} {{ ansible_facts['distribution_version'] | default('') }}</td></tr>
+      <tr><td class="label">Environment</td><td>{{ httpd_environment }}</td></tr>
+      <tr><td class="label">Managed By</td><td>{{ httpd_managed_by }}</td></tr>
+      <tr><td class="label">Listening Port</td><td>{{ httpd_port }}</td></tr>
+      <tr><td class="label">Role Version (vars/main.yml)</td><td>{{ httpd_role_version }}</td></tr>
+    </table>
+  </div>
+</body>
+</html>

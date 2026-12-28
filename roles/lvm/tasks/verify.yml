@@ -1,0 +1,31 @@
+---
+- name: Gather LVM summary for verification
+  ansible.builtin.command:
+    cmd: "lvs --noheadings -o lv_name,vg_name,lv_size {{ lvm_vg_name }}/{{ lvm_lv_name }}"
+  register: lvm_verify_lv
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - verify
+
+- name: Gather filesystem mount details for verification
+  ansible.builtin.command:
+    cmd: "df -hT {{ lvm_mount_point }}"
+  register: lvm_verify_df
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - verify
+
+- name: Display LVM provisioning summary
+  ansible.builtin.debug:
+    msg:
+      - "LV: {{ lvm_verify_lv.stdout | default('not created yet (check mode)') | trim }}"
+      - "Mount: {{ lvm_verify_df.stdout_lines | default(['not mounted yet (check mode)']) }}"
+  tags:
+    - lvm
+    - verify

@@ -1,0 +1,35 @@
+---
+- name: Check whether logical volume already exists
+  ansible.builtin.command:
+    cmd: "lvs --noheadings -o lv_name {{ lvm_vg_name }}/{{ lvm_lv_name }}"
+  register: lvm_lv_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags:
+    - lvm
+    - lv
+
+- name: Create logical volume with fixed size
+  ansible.builtin.command:
+    cmd: "lvcreate -y -L {{ lvm_lv_size }} -n {{ lvm_lv_name }} {{ lvm_vg_name }}"
+  when:
+    - lvm_lv_query.rc != 0
+    - "'%' not in (lvm_lv_size | string)"
+    - not ansible_check_mode
+  changed_when: true
+  tags:
+    - lvm
+    - lv
+
+- name: Create logical volume using percentage extents
+  ansible.builtin.command:
+    cmd: "lvcreate -y -l {{ lvm_lv_size }} -n {{ lvm_lv_name }} {{ lvm_vg_name }}"
+  when:
+    - lvm_lv_query.rc != 0
+    - "'%' in (lvm_lv_size | string)"
+    - not ansible_check_mode
+  changed_when: true
+  tags:
+    - lvm
+    - lv

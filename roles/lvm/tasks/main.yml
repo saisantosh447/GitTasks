@@ -1,0 +1,76 @@
+---
+- name: Verify target OS belongs to RedHat family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in lvm_supported_os_families
+    fail_msg: "The lvm role supports RedHat-family distributions only."
+  tags:
+    - always
+    - lvm
+    - validate
+
+- name: Verify requested filesystem type is supported
+  ansible.builtin.assert:
+    that:
+      - lvm_fstype in lvm_supported_fstypes
+    fail_msg: "Unsupported filesystem '{{ lvm_fstype }}'. Supported: {{ lvm_supported_fstypes | join(', ') }}."
+  tags:
+    - always
+    - lvm
+    - validate
+
+- name: Install required LVM and filesystem utility packages
+  ansible.builtin.dnf:
+    name: "{{ lvm_packages + (['e2fsprogs'] if lvm_fstype == 'ext4' else []) }}"
+    state: present
+  tags:
+    - lvm
+    - install
+
+- name: Inspect target block device before making changes
+  ansible.builtin.stat:
+    path: "{{ lvm_pv_device }}"
+  register: lvm_device_stat
+  tags:
+    - lvm
+    - validate
+    - pv
+
+- name: Fail if target block device does not exist or is not a block device
+  ansible.builtin.assert:
+    that:
+      - lvm_device_stat.stat.exists
+      - lvm_device_stat.stat.isblk | default(false)
+    fail_msg: >-
+      Device '{{ lvm_pv_device }}' was not found or is not a block device on {{ inventory_hostname }}.
+      Run 'lsblk' on the target host and update 'lvm_pv_device' in vars/lvm.yml.
+  tags:
+    - lvm
+    - validate
+    - pv
+
+- name: Include physical volume and volume group provisioning tasks
+  ansible.builtin.include_tasks: pv_vg.yml
+  tags:
+    - lvm
+    - pv
+    - vg
+
+- name: Include logical volume provisioning tasks
+  ansible.builtin.include_tasks: lv.yml
+  tags:
+    - lvm
+    - lv
+
+- name: Include filesystem, fstab, and mount tasks
+  ansible.builtin.include_tasks: mount.yml
+  tags:
+    - lvm
+    - filesystem
+    - mount
+
+- name: Include read-only LVM verification tasks
+  ansible.builtin.include_tasks: verify.yml
+  tags:
+    - lvm
+    - verify

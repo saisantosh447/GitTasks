@@ -1,0 +1,20 @@
+---
+galaxy_info:
+  role_name: lvm
+  author: Yogi4157
+  description: >-
+    Idempotent, collection-free RHEL LVM role with safety guards for PV, VG, LV,
+    filesystem formatting, UUID-based /etc/fstab persistence, and mounting.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+  galaxy_tags:
+    - lvm
+    - storage
+    - rhel
+    - xfs
+dependencies: []

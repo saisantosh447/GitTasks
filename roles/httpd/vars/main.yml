@@ -1,0 +1,24 @@
+---
+# Role-scoped high-precedence variables (vars/main.yml).
+# Precedence demonstration:
+#   defaults/main.yml  (lowest role precedence — meant for user overrides)
+#   vars/main.yml      (higher precedence — meant for internal/platform constants)
+#   extra-vars (-e)    (highest overall precedence — overrides both)
+#
+# Use vars/main.yml only for values callers should normally NOT override
+# (such as OS-specific owners/groups and config paths on RHEL).
+
+httpd_supported_os_families:
+  - RedHat
+
+httpd_config_owner: root
+httpd_config_group: root
+httpd_config_mode: '0644'
+
+httpd_webroot_owner: apache
+httpd_webroot_group: apache
+httpd_webroot_dir_mode: '0755'
+httpd_webroot_file_mode: '0644'
+
+# Internal label showing vars/main.yml precedence in the rendered template.
+httpd_role_version: "1.0.0"

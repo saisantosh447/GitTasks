@@ -1,0 +1,67 @@
+---
+- name: Verify target OS belongs to RedHat family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'RedHat'
+    fail_msg: "The linux_users role supports RedHat-family distributions only."
+  tags:
+    - users
+
+- name: Ensure required Linux groups exist
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ linux_users_groups }}"
+  tags:
+    - users
+    - groups
+
+- name: Create Linux user accounts with locked passwords when no hash is supplied
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.comment | default(item.name) }}"
+    group: "{{ item.group }}"
+    shell: "{{ item.shell | default(linux_users_default_shell) }}"
+    home: "{{ linux_users_home_base }}/{{ item.name }}"
+    create_home: true
+    password_lock: true
+    state: present
+  loop: "{{ linux_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: linux_users_password_hash | length == 0
+  tags:
+    - users
+
+- name: Create Linux user accounts with supplied SHA-512 password hash
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.comment | default(item.name) }}"
+    group: "{{ item.group }}"
+    shell: "{{ item.shell | default(linux_users_default_shell) }}"
+    home: "{{ linux_users_home_base }}/{{ item.name }}"
+    create_home: true
+    password: "{{ linux_users_password_hash }}"
+    password_lock: false
+    update_password: always
+    state: present
+  no_log: true
+  loop: "{{ linux_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: linux_users_password_hash | length > 0
+  tags:
+    - users
+
+- name: Enforce permissions and ownership on user home directories
+  ansible.builtin.file:
+    path: "{{ linux_users_home_base }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.group }}"
+    mode: "{{ linux_users_home_mode }}"
+  loop: "{{ linux_users_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  tags:
+    - users

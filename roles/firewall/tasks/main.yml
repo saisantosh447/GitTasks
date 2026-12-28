@@ -1,0 +1,97 @@
+---
+- name: Gather service facts for firewalld check
+  ansible.builtin.service_facts:
+  tags:
+    - firewall
+
+- name: Optionally install firewalld if requested and missing
+  ansible.builtin.dnf:
+    name: firewalld
+    state: present
+  when:
+    - firewall_install_if_missing | bool
+    - "'firewalld.service' not in ansible_facts.services"
+  tags:
+    - firewall
+    - install
+
+- name: Refresh service facts after optional firewalld install
+  ansible.builtin.service_facts:
+  when:
+    - firewall_install_if_missing | bool
+    - "'firewalld.service' not in ansible_facts.services"
+  tags:
+    - firewall
+
+- name: Determine if firewalld service is active
+  ansible.builtin.set_fact:
+    firewall_service_active: >-
+      {{
+        'firewalld.service' in ansible_facts.services and
+        ansible_facts.services['firewalld.service'].state == 'running'
+      }}
+  tags:
+    - firewall
+
+- name: Warn and skip when firewalld is not active
+  ansible.builtin.debug:
+    msg: "firewalld is not running on {{ inventory_hostname }}; skipping firewall rule updates."
+  when: not (firewall_service_active | bool)
+  tags:
+    - firewall
+
+- name: Query configured firewalld services
+  ansible.builtin.command:
+    cmd: "firewall-cmd --zone={{ firewall_zone }} --query-service={{ item }}"
+  loop: "{{ firewall_services }}"
+  register: firewall_service_queries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: firewall_service_active | bool
+  tags:
+    - firewall
+
+- name: Permit configured services permanently in firewalld
+  ansible.builtin.command:
+    cmd: "firewall-cmd --permanent --zone={{ firewall_zone }} --add-service={{ item.item }}"
+  loop: "{{ firewall_service_queries.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: firewall_service_add
+  changed_when: "'success' in firewall_service_add.stdout"
+  when:
+    - firewall_service_active | bool
+    - item.rc | default(0) != 0
+  notify: Reload firewalld
+  tags:
+    - firewall
+
+- name: Query configured firewalld ports
+  ansible.builtin.command:
+    cmd: "firewall-cmd --zone={{ firewall_zone }} --query-port={{ item }}"
+  loop: "{{ firewall_ports }}"
+  register: firewall_port_queries
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - firewall_service_active | bool
+    - firewall_ports | length > 0
+  tags:
+    - firewall
+
+- name: Permit configured ports permanently in firewalld
+  ansible.builtin.command:
+    cmd: "firewall-cmd --permanent --zone={{ firewall_zone }} --add-port={{ item.item }}"
+  loop: "{{ firewall_port_queries.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: firewall_port_add
+  changed_when: "'success' in firewall_port_add.stdout"
+  when:
+    - firewall_service_active | bool
+    - item.rc | default(0) != 0
+  notify: Reload firewalld
+  tags:
+    - firewall

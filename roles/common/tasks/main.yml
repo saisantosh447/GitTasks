@@ -1,0 +1,59 @@
+---
+- name: Verify target host is RedHat family for common role
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'RedHat'
+    fail_msg: "The common role supports RedHat-family distributions only."
+  when: common_enabled | bool
+  tags:
+    - common
+
+- name: Check current system timezone
+  ansible.builtin.command:
+    cmd: timedatectl show --property=Timezone --value
+  register: common_current_tz
+  changed_when: false
+  check_mode: false
+  when: common_enabled | bool
+  tags:
+    - common
+    - timezone
+
+- name: Set system timezone using timedatectl
+  ansible.builtin.command:
+    cmd: "timedatectl set-timezone {{ common_timezone }}"
+  changed_when: true
+  when:
+    - common_enabled | bool
+    - common_current_tz.stdout | trim != common_timezone
+  tags:
+    - common
+    - timezone
+
+- name: Install common utility packages
+  ansible.builtin.dnf:
+    name: "{{ common_packages }}"
+    state: present
+  when: common_enabled | bool
+  tags:
+    - common
+    - packages
+
+- name: Apply baseline sysctl configuration file
+  ansible.builtin.copy:
+    dest: "{{ common_sysctl_conf_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      # Managed by Ansible common role
+      {% for key, value in common_sysctl_settings.items() %}
+      {{ key }} = {{ value }}
+      {% endfor %}
+  when:
+    - common_enabled | bool
+    - common_sysctl_settings | length > 0
+  notify: Reload sysctl
+  tags:
+    - common
+    - sysctl

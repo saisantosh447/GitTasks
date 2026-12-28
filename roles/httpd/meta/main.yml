@@ -1,0 +1,26 @@
+---
+galaxy_info:
+  role_name: httpd
+  author: Yogi4157
+  description: Reusable RHEL Apache HTTPD installation, configuration, firewall, and verification role.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+  galaxy_tags:
+    - web
+    - httpd
+    - apache
+    - rhel
+
+# Role dependency demonstration:
+# Running the `httpd` role automatically runs `common` first unless
+# bypassed or disabled via `common_enabled: false`.
+dependencies:
+  - role: common
+    tags:
+      - common
+      - dependencies

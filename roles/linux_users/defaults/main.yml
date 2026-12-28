@@ -1,0 +1,28 @@
+---
+linux_users_groups:
+  - developers
+
+linux_users_default_shell: /bin/bash
+linux_users_home_base: /home
+linux_users_home_mode: '0750'
+
+# Pass an optional SHA-512 crypt hash via Vault or external vars.
+# When omitted/empty, accounts are created with locked passwords.
+linux_users_password_hash: ""
+
+linux_users_accounts:
+  - name: devuser01
+    comment: Developer User 01
+    group: developers
+  - name: devuser02
+    comment: Developer User 02
+    group: developers
+  - name: devuser03
+    comment: Developer User 03
+    group: developers
+  - name: devuser04
+    comment: Developer User 04
+    group: developers
+  - name: devuser05
+    comment: Developer User 05
+    group: developers

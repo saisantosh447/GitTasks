@@ -1,0 +1,56 @@
+---
+- name: Verify target OS belongs to a supported family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in httpd_supported_os_families
+    fail_msg: >-
+      Unsupported OS family '{{ ansible_facts['os_family'] }}'.
+      The httpd role supports: {{ httpd_supported_os_families | join(', ') }}.
+    success_msg: "Verified OS family {{ ansible_facts['os_family'] }} on {{ inventory_hostname }}."
+  tags:
+    - always
+    - httpd
+    - validate
+
+- name: Include package installation tasks
+  ansible.builtin.include_tasks: install.yml
+  tags:
+    - httpd
+    - install
+
+- name: Include configuration and content deployment tasks
+  ansible.builtin.include_tasks: configure.yml
+  tags:
+    - httpd
+    - configure
+
+- name: Ensure HTTPD service is enabled and running
+  ansible.builtin.service:
+    name: "{{ httpd_service_name }}"
+    state: "{{ httpd_service_state }}"
+    enabled: "{{ httpd_service_enabled }}"
+  tags:
+    - httpd
+    - service
+
+- name: Flush handlers before firewall and HTTP verification
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - httpd
+    - service
+    - configure
+
+- name: Include firewall configuration tasks
+  ansible.builtin.include_tasks: firewall.yml
+  when: httpd_manage_firewall | bool
+  tags:
+    - httpd
+    - firewall
+    - configure
+
+- name: Include service availability verification tasks
+  ansible.builtin.include_tasks: verify.yml
+  when: httpd_verify_http | bool
+  tags:
+    - httpd
+    - verify

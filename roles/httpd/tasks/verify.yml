@@ -1,0 +1,28 @@
+---
+- name: Verify HTTPD responds with expected HTTP status code
+  ansible.builtin.uri:
+    url: "{{ httpd_verify_url }}"
+    status_code: "{{ httpd_verify_status_code }}"
+    return_content: true
+    timeout: 10
+  register: httpd_health_check
+  retries: "{{ httpd_verify_retries }}"
+  delay: "{{ httpd_verify_delay }}"
+  until: httpd_health_check.status == httpd_verify_status_code
+  when: not ansible_check_mode
+  tags:
+    - httpd
+    - verify
+
+- name: Verify rendered landing page contains expected heading
+  ansible.builtin.assert:
+    that:
+      - httpd_site_heading in httpd_health_check.content
+    fail_msg: "HTTPD responded on {{ httpd_verify_url }}, but expected heading was missing."
+    success_msg: "HTTPD verified healthy on {{ httpd_verify_url }} (HTTP {{ httpd_health_check.status }})."
+  when:
+    - not ansible_check_mode
+    - httpd_health_check is defined
+  tags:
+    - httpd
+    - verify

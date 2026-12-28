@@ -1,0 +1,107 @@
+---
+- name: Install monitoring prerequisite packages
+  ansible.builtin.dnf:
+    name: "{{ monitoring_prerequisites }}"
+    state: present
+  tags:
+    - monitoring
+    - install
+
+- name: Ensure node_exporter system group exists
+  ansible.builtin.group:
+    name: "{{ monitoring_node_exporter_group }}"
+    system: true
+    state: present
+  when: monitoring_install_node_exporter | bool
+  tags:
+    - monitoring
+    - install
+
+- name: Ensure node_exporter system user exists
+  ansible.builtin.user:
+    name: "{{ monitoring_node_exporter_user }}"
+    group: "{{ monitoring_node_exporter_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    state: present
+  when: monitoring_install_node_exporter | bool
+  tags:
+    - monitoring
+    - install
+
+- name: Download and extract Prometheus Node Exporter
+  ansible.builtin.unarchive:
+    src: "{{ monitoring_node_exporter_download_url }}"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/node_exporter-{{ monitoring_node_exporter_version }}.{{ monitoring_node_exporter_arch }}/node_exporter"
+  when:
+    - monitoring_install_node_exporter | bool
+    - not ansible_check_mode
+  tags:
+    - monitoring
+    - install
+
+- name: Install node_exporter binary into target directory
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-{{ monitoring_node_exporter_version }}.{{ monitoring_node_exporter_arch }}/node_exporter"
+    dest: "{{ monitoring_node_exporter_install_dir }}/node_exporter"
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0755'
+  when:
+    - monitoring_install_node_exporter | bool
+    - not ansible_check_mode
+  notify: Restart node_exporter
+  tags:
+    - monitoring
+    - install
+
+- name: Deploy node_exporter systemd unit file
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: '0644'
+  when: monitoring_install_node_exporter | bool
+  notify:
+    - Reload systemd
+    - Restart node_exporter
+  tags:
+    - monitoring
+    - configure
+
+- name: Flush handlers before starting node_exporter
+  ansible.builtin.meta: flush_handlers
+  when: monitoring_install_node_exporter | bool
+  tags:
+    - monitoring
+    - service
+
+- name: Enable and start node_exporter service
+  ansible.builtin.service:
+    name: node_exporter
+    state: started
+    enabled: true
+  when:
+    - monitoring_install_node_exporter | bool
+    - not ansible_check_mode
+  tags:
+    - monitoring
+    - service
+
+- name: Verify Node Exporter metrics endpoint responds
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ monitoring_node_exporter_port }}/metrics"
+    status_code: 200
+    timeout: 10
+  when:
+    - monitoring_install_node_exporter | bool
+    - monitoring_verify_metrics | bool
+    - not ansible_check_mode
+  tags:
+    - monitoring
+    - verify

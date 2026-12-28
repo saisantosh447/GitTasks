@@ -1,0 +1,7 @@
+---
+- name: Reload sysctl settings from disk
+  ansible.builtin.command:
+    cmd: "sysctl -p {{ common_sysctl_conf_path }}"
+  changed_when: true
+  when: not ansible_check_mode
+  listen: "Reload sysctl"

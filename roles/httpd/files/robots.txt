@@ -1,0 +1,3 @@
+# Static robots.txt deployed via ansible.builtin.copy from roles/httpd/files/
+User-agent: *
+Disallow:

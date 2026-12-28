@@ -1,0 +1,37 @@
+---
+# Low-precedence, reusable default variables for the httpd role.
+# Override these in inventory (group_vars/host_vars), playbooks (vars/vars_files),
+# or via --extra-vars (-e) without editing the role itself.
+
+httpd_packages:
+  - httpd
+
+httpd_service_name: httpd
+httpd_service_state: started
+httpd_service_enabled: true
+
+httpd_port: 80
+httpd_server_admin: admin@example.local
+httpd_document_root: /var/www/html
+httpd_vhost_conf_path: /etc/httpd/conf.d/custom-site.conf
+httpd_index_file: "{{ httpd_document_root }}/index.html"
+httpd_robots_file: "{{ httpd_document_root }}/robots.txt"
+
+httpd_site_title: "Managed by Ansible Roles"
+httpd_site_heading: "Apache HTTPD Deployed via Reusable Ansible Role"
+httpd_site_message: "This page is rendered dynamically from Jinja2 templates."
+httpd_environment: production
+httpd_managed_by: "Ansible Automation"
+
+httpd_manage_firewall: true
+httpd_firewall_zone: public
+httpd_firewall_service: http
+
+httpd_verify_http: true
+httpd_verify_url: "http://127.0.0.1:{{ httpd_port }}/"
+httpd_verify_status_code: 200
+httpd_verify_retries: 3
+httpd_verify_delay: 2
+
+# Toggle to skip deploying optional static assets (robots.txt)
+httpd_deploy_robots_txt: true

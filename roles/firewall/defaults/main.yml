@@ -1,0 +1,11 @@
+---
+firewall_zone: public
+firewall_services:
+  - ssh
+  - http
+firewall_ports: []
+# Example:
+# firewall_ports:
+#   - 9100/tcp
+#   - 8080/tcp
+firewall_install_if_missing: false

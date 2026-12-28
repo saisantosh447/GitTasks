@@ -1,0 +1,11 @@
+---
+- name: Provision LVM storage stack on RHEL target host
+  hosts: sindhu
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - ../vars/lvm.yml
+
+  roles:
+    - lvm

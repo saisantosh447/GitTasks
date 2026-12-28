@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: common
+  author: Yogi4157
+  description: Baseline RHEL configuration (timezone, common packages, sysctl tuning).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+dependencies: []

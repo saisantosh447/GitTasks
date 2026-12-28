@@ -1,0 +1,13 @@
+---
+# External variable overrides for the httpd role (loaded by playbooks/site.yml).
+# These override roles/httpd/defaults/main.yml without modifying the role code.
+
+httpd_site_title: "Yogi4157 Web Platform — Ansible Roles"
+httpd_site_heading: "Apache HTTPD Deployed Through Ansible Roles"
+httpd_site_message: "Configured via external vars/httpd_external.yml and rendered with Jinja2."
+httpd_environment: production
+httpd_managed_by: "GitActions / Ansible Roles / AWX"
+httpd_server_admin: devops@alclabs.in
+
+# Optional dependency toggle (set false to skip the common dependency role tasks)
+common_enabled: true

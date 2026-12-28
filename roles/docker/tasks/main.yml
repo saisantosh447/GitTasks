@@ -1,0 +1,81 @@
+---
+- name: Verify target OS belongs to RedHat family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'RedHat'
+    fail_msg: "The docker role supports RedHat-family Linux distributions only."
+  tags:
+    - docker
+
+- name: Install dnf-plugins-core prerequisite
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+  tags:
+    - docker
+    - install
+
+- name: Configure official Docker CE repository
+  ansible.builtin.get_url:
+    url: "{{ docker_repo_url }}"
+    dest: "{{ docker_repo_dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  tags:
+    - docker
+    - install
+
+- name: Install Docker Engine packages
+  ansible.builtin.dnf:
+    name: "{{ docker_packages }}"
+    state: present
+  tags:
+    - docker
+    - install
+
+- name: Ensure /etc/docker directory exists
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  tags:
+    - docker
+    - configure
+
+- name: Deploy Docker daemon configuration from template
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart docker
+  tags:
+    - docker
+    - configure
+
+- name: Enable and start Docker service
+  ansible.builtin.service:
+    name: docker
+    state: "{{ docker_service_state }}"
+    enabled: "{{ docker_service_enabled }}"
+  when: not ansible_check_mode
+  tags:
+    - docker
+    - service
+
+- name: Add specified users to the docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+  when:
+    - docker_users | length > 0
+    - not ansible_check_mode
+  tags:
+    - docker
+    - configure

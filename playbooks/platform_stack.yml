@@ -1,0 +1,41 @@
+---
+- name: Provision full RHEL platform stack using multiple Ansible roles
+  hosts: webservers
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - ../vars/httpd_external.yml
+
+  vars:
+    enable_monitoring: false
+    enable_docker: false
+    firewall_services:
+      - ssh
+      - http
+    firewall_ports:
+      - 9100/tcp
+
+  roles:
+    - role: common
+      tags: [common]
+
+    - role: firewall
+      tags: [firewall]
+
+    - role: linux_users
+      tags: [users]
+
+    - role: httpd
+      vars:
+        # Firewall already managed by the dedicated `firewall` role above
+        httpd_manage_firewall: false
+      tags: [httpd]
+
+    - role: monitoring
+      when: enable_monitoring | bool
+      tags: [monitoring]
+
+    - role: docker
+      when: enable_docker | bool
+      tags: [docker]
