@@ -1,5 +1,5 @@
 ---
-- name: Creating users using reusable Ansible role
+- name: Creating LVM using reusable Ansible role
   hosts: keerthi
   become: true
   gather_facts: true
