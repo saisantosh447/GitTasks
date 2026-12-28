@@ -1,6 +1,6 @@
 ---
 # Linux group and user configuration for automated provisioning
-linux_users_groups: 
+linux_users_groups:
   - saptesting
 linux_users_default_shell: /bin/bash
 linux_users_home_base: /home
