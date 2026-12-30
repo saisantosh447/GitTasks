@@ -1,0 +1,12 @@
+
+# Never commit private SSH keys
+keys/*
+!keys/*.pub
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Ansible temporary files
+*.retry
+

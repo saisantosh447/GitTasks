@@ -1,0 +1,103 @@
+---
+name: Linux User Lifecycle CI-CD
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ==========================================
+  # CI - Continuous Integration
+  # ==========================================
+  ci:
+    name: Validate User Lifecycle Code
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible Core
+        run: |
+          python -m pip install ansible-core==2.17.12
+
+      - name: Validate CSV
+        run: |
+          python tests/validate_users.py
+
+      - name: Ansible Syntax Check
+        run: |
+          ansible-playbook --syntax-check \
+            playbooks/manage_users.yml
+
+  # ===========================================
+  # CD - Continuous Deployment
+  # ===========================================
+  deploy:
+    name: Deploy Through AWX
+    needs: ci
+
+    # Deploy only after a successful push to main.
+    # PRs and manual workflow_dispatch runs perform CI only.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    # GitHub-hosted runner
+    runs-on: ubuntu-latest
+
+    # Existing GitHub Environment with colleague approval.
+    environment:
+      name: linux-user-lifecycle-production
+
+    steps:
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare AWX CA Certificate
+        env:
+          AWX_CA_CERT: ${{ secrets.AWX_CA_CERT }}
+        run: |
+          printf '%s\n' "$AWX_CA_CERT" > awx-ca.pem
+          chmod 600 awx-ca.pem
+
+      - name: Launch AWX Job Template
+        env:
+          AWX_URL: ${{ secrets.AWX_URL }}
+          AWX_TOKEN: ${{ secrets.AWX_TOKEN }}
+          AWX_JOB_TEMPLATE_ID: ${{ secrets.AWX_JOB_TEMPLATE_ID }}
+        run: |
+          curl --silent --show-error \
+            --cacert awx-ca.pem \
+            -H "Authorization: Bearer ${AWX_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -X POST \
+            "${AWX_URL}/api/v2/job_templates/${AWX_JOB_TEMPLATE_ID}/launch/" \
+            -d '{
+              "extra_vars": {
+                "lifecycle_approval": "true",
+                "lifecycle_dry_run": "false"
+              }
+            }'
+
+      - name: Remove AWX CA Certificate
+        if: always()
+        run: |
+          rm -f awx-ca.pem

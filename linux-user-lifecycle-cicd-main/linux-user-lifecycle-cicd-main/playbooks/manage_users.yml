@@ -1,0 +1,235 @@
+
+---
+- name: Linux User Lifecycle Management
+  hosts: linux_targets
+  become: true
+  gather_facts: false
+
+  vars:
+    users_csv: "{{ playbook_dir }}/../data/users.csv"
+
+    # Safety controls
+    lifecycle_dry_run: false
+    lifecycle_approval: false
+
+  tasks:
+
+    # --------------------------------------------------
+    # LOAD CSV
+    # --------------------------------------------------
+
+    - name: Convert CSV records to JSON
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ playbook_dir }}/../tests/csv_to_json.py"
+          - "{{ users_csv }}"
+      register: csv_json
+      changed_when: false
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+    - name: Load user records
+      ansible.builtin.set_fact:
+        user_records: "{{ csv_json.stdout | from_json }}"
+      run_once: true
+      become: false
+
+    # --------------------------------------------------
+    # VALIDATION
+    # --------------------------------------------------
+
+    - name: Validate user lifecycle records
+      ansible.builtin.assert:
+        that:
+          - item.username is match('^[a-z_][a-z0-9_-]*[$]?$')
+          - item.state in ['present', 'disabled', 'absent']
+          - item.groups | length > 0
+          - item.login_shell in ['/bin/bash', '/bin/sh', '/sbin/nologin']
+          - item.sudo_profile in ['none', 'linux_admin']
+        fail_msg: "Invalid lifecycle record for {{ item.username }}"
+      loop: "{{ user_records }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+    # --------------------------------------------------
+    # DRY RUN REPORT
+    # --------------------------------------------------
+
+    - name: Display dry-run lifecycle plan
+      ansible.builtin.debug:
+        msg:
+          - "DRY RUN ENABLED - No changes will be made"
+          - "Username: {{ item.username }}"
+          - "Requested state: {{ item.state }}"
+          - "Groups: {{ item.groups }}"
+          - "Login shell: {{ item.login_shell }}"
+          - "Sudo profile: {{ item.sudo_profile }}"
+      loop: "{{ user_records }}"
+      when: lifecycle_dry_run | bool
+
+    # --------------------------------------------------
+    # APPROVAL GATE FOR ACCOUNT REMOVAL
+    # --------------------------------------------------
+
+    - name: Require explicit approval for account removal
+      ansible.builtin.assert:
+        that:
+          - lifecycle_approval | bool
+        fail_msg: >-
+          ACCOUNT REMOVAL BLOCKED.
+          Set lifecycle_approval=true to approve account removal.
+      when:
+        - not lifecycle_dry_run | bool
+        - user_records | selectattr('state', 'equalto', 'absent') | list | length > 0
+
+    # --------------------------------------------------
+    # PRESENT - CREATE OR UPDATE USERS
+    # --------------------------------------------------
+
+    - name: Create supplementary groups
+      ansible.builtin.group:
+        name: "{{ group_name }}"
+        state: present
+      loop: "{{ user_records | selectattr('state', 'equalto', 'present') | map(attribute='groups') | flatten | unique }}"
+      loop_control:
+        loop_var: group_name
+      when: not lifecycle_dry_run | bool
+
+    - name: Create or update Linux users
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        comment: "{{ item.full_name }}"
+        state: present
+        create_home: true
+        shell: "{{ item.login_shell }}"
+        password: "!"
+        groups: "{{ item.groups }}"
+        append: true
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'present'
+
+    - name: Create SSH directory
+      ansible.builtin.file:
+        path: "/home/{{ item.username }}/.ssh"
+        state: directory
+        owner: "{{ item.username }}"
+        group: root
+        mode: '0700'
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'present'
+
+    - name: Install managed SSH public key
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.public_key_file }}"
+        dest: "/home/{{ item.username }}/.ssh/authorized_keys"
+        owner: "{{ item.username }}"
+        group: root
+        mode: '0600'
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'present'
+
+    # --------------------------------------------------
+    # DISABLED - REVOKE ACCESS
+    # --------------------------------------------------
+
+    - name: Lock disabled user password
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        password_lock: true
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'disabled'
+
+    - name: Revoke managed SSH public key
+      ansible.builtin.copy:
+        content: ""
+        dest: "/home/{{ item.username }}/.ssh/authorized_keys"
+        owner: "{{ item.username }}"
+        group: root
+        mode: '0600'
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'disabled'
+
+    - name: Set disabled user login shell
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        shell: /sbin/nologin
+        state: present
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'disabled'
+
+    - name: Verify disabled users remain present
+      ansible.builtin.command:
+        argv:
+          - getent
+          - passwd
+          - "{{ item.username }}"
+      register: disabled_user_check
+      changed_when: false
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'disabled'
+
+    - name: Verify disabled users have nologin shell
+      ansible.builtin.assert:
+        that:
+          - item.stdout.split(':')[-1] == '/sbin/nologin'
+        fail_msg: "User {{ item.item.username }} is not properly disabled"
+      loop: "{{ disabled_user_check.results | selectattr('skipped', 'undefined') | list }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - user_records | selectattr('state', 'equalto', 'disabled') | list | length > 0
+
+    # --------------------------------------------------
+    # ABSENT - REMOVE ACCOUNT, RETAIN HOME DIRECTORY
+    # --------------------------------------------------
+
+    - name: Remove Linux user account and retain home directory
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        state: absent
+        remove: false
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - lifecycle_approval | bool
+        - item.state == 'absent'
+
+    - name: Verify absent users no longer exist
+      ansible.builtin.command:
+        argv:
+          - getent
+          - passwd
+          - "{{ item.username }}"
+      register: absent_user_check
+      changed_when: false
+      failed_when: false
+      loop: "{{ user_records }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - item.state == 'absent'
+
+    - name: Assert absent users are removed from passwd database
+      ansible.builtin.assert:
+        that:
+          - item.rc != 0
+        fail_msg: "User {{ item.item.username }} still exists"
+      loop: "{{ absent_user_check.results | selectattr('skipped', 'undefined') | list }}"
+      when:
+        - not lifecycle_dry_run | bool
+        - user_records | selectattr('state', 'equalto', 'absent') | list | length > 0

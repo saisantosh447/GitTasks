@@ -1,0 +1,27 @@
+---
+- name: Test Linux target connectivity
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Display target hostname
+      ansible.builtin.debug:
+        msg: "Connected successfully to {{ inventory_hostname }}"
+
+    - name: Display target OS
+      ansible.builtin.debug:
+        msg: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Verify sudo access
+      ansible.builtin.command: id -u
+      changed_when: false
+      register: sudo_result
+
+    - name: Confirm root privileges
+      ansible.builtin.assert:
+        that:
+          - sudo_result.stdout == "0"
+        fail_msg: "Privilege escalation did not result in root"
+        success_msg: "Privilege escalation successful"
+        
