@@ -1,5 +1,5 @@
 ---
-- name: Test Linux target connectivity
+- name: Test Linux targets connectivity
   hosts: all
   become: true
   gather_facts: true
